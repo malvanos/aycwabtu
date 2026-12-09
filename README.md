@@ -29,16 +29,25 @@ features
 
 performance (Apple M2 Pro, 10 cores)
 ------------------------------------
-Single-thread (NEON SIMD, 128-bit batch): **~9.5 Mcw/s**
+Single-thread (NEON SIMD, 128-bit batch): **~21.6 Mcw/s**
+
+Measured over a fixed range of 2^15 outer x 2^16 inner keys (~2147 Mcw,
+wall-clock timed); the 666-op ANF+CSE S-box circuit roughly doubled the
+previous ~9.5 Mcw/s single-thread rate.
 
 | Threads | Mcw/s | Scaling |
 |---------|-------|---------|
-| 1       | 9.5   | 1.0x    |
-| 2       | 19    | 2.0x    |
-| 4       | 38    | 4.0x    |
-| 8       | 68    | 7.2x    |
+| 1       | 21.6  | 1.0x    |
+| 2       | 43.0  | 2.0x    |
+| 4       | 84.2  | 3.9x    |
+| 8       | 125.9 | 5.8x    |
+| 10      | 129.2 | 6.0x    |
 
-OpenCL **GPU** (Apple M2 Pro): **~86 Mcw/s** (best single result)
+(8 performance + 2 efficiency cores: past 8 threads the efficiency cores
+add only a little.)
+
+OpenCL **GPU** (Apple M2 Pro): **~97 Mcw/s** (fixed-range run; the CPU+GPU
+hybrid benchmark `-b -c` reports ~79 Mcw/s combined)
 
 performance (x86_64, AMD Ryzen 7 5700X)
 ---------------------------------------
@@ -98,7 +107,7 @@ recent updates
 
 recent updates (2026-07)
 ------------------------
-* **OpenCL / GPU support** — bit sliced brute force offloaded to the GPU via OpenCL (kernel in `src/aycwabtu.cl`, `-g` flag). ~86 Mcw/s on an Apple M2 Pro; **~528 Mcw/s on an AMD Radeon RX 6600 (ROCm)**. Default GPU launch chunk raised to 262144 outer keys (was 4096) — larger launches cut per-enqueue overhead ~3x on discrete AMD GPUs (older Apple hardware stays at its 64 group cap). ROCm/AMD platform is auto-selected when multiple OpenCL platforms are present. Override chunk size at runtime with `AYCWABTU_GPU_CHUNK_SIZE`.
+* **OpenCL / GPU support** — bit sliced brute force offloaded to the GPU via OpenCL (kernel in `src/aycwabtu.cl`, `-g` flag). ~97 Mcw/s on an Apple M2 Pro; **~528 Mcw/s on an AMD Radeon RX 6600 (ROCm)**. Default GPU launch chunk raised to 262144 outer keys (was 4096) — larger launches cut per-enqueue overhead ~3x on discrete AMD GPUs (older Apple hardware stays at its 64 group cap). ROCm/AMD platform is auto-selected when multiple OpenCL platforms are present. Override chunk size at runtime with `AYCWABTU_GPU_CHUNK_SIZE`.
 * **NEON SIMD support** — ARM64 128-bit SIMD via NEON intrinsics, 2.7x faster single-thread throughput on Apple Silicon
 * **Multi-threading** — `-p <n>` flag for parallel brute force across n threads with near-linear scaling
 * **C++17 conversion** — rewritten main in C++17 with Settings struct, exception-based error handling, `std::string_view` argument parsing, `std::thread` parallelism, `std::atomic` coordination
