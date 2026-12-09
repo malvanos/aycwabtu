@@ -22,115 +22,232 @@ A: Why would you want to pass a (large?) structure by value anyway?
 Why not pass a pointer (or a reference) to the structure, then it will maintain its alignment since it's not actually copied anywhere.
 */
 static AYCW_INLINE void aycw_bs_stream_sbox1(dvbcsa_bs_word_t *fa, dvbcsa_bs_word_t *fb,
-               dvbcsa_bs_word_t *fc, 
+               dvbcsa_bs_word_t *fc,
                dvbcsa_bs_word_t *fd,
                dvbcsa_bs_word_t *fe,
-               dvbcsa_bs_word_t *sa, 
-               dvbcsa_bs_word_t *sb)
+               dvbcsa_bs_word_t *sa, dvbcsa_bs_word_t *sb)
 {
-  dvbcsa_bs_word_t tmp0, tmp1, tmp2, tmp3;
-
-  tmp0 = BS_XOR (*fa, BS_XOR (*fb, BS_NOT (BS_OR (BS_XOR (BS_OR (*fa, *fb), *fc), BS_XOR (*fc, *fd)))));
-  tmp1 = BS_XOR (BS_OR (*fa, *fb), BS_NOT (BS_AND (*fc, BS_OR (*fa, BS_XOR (*fb, *fd)))));
-  tmp2 = BS_XOR (*fa, BS_XOR (BS_AND (*fb, *fd), BS_OR (BS_AND (*fa, *fd), *fc)));
-  tmp3 = BS_XOR (BS_AND (*fa, *fc), BS_XOR (*fa, BS_OR (BS_AND (*fa, *fb), *fd)));
-
-  *sa = BS_XOR (tmp0, BS_AND (*fe, tmp1));
-  *sb = BS_XOR (tmp2, BS_AND (*fe, tmp3));
+  dvbcsa_bs_word_t t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23;
+  t0 = BS_OR((*fa), (*fb));
+  t1 = BS_XOR((*fc), (*fd));
+  t2 = BS_XOR((*fd), t0);
+  t3 = BS_OR(t1, t2);
+  t4 = BS_XOR((*fb), t3);
+  t5 = BS_XOR(t4, BS_VAL8(FF));
+  t6 = BS_XOR((*fa), t5);
+  t7 = BS_OR((*fa), t2);
+  t8 = BS_AND((*fc), t7);
+  t9 = BS_XOR(t0, t8);
+  t10 = BS_ANDN((*fe), t9);
+  t11 = BS_AND((*fb), (*fd));
+  t12 = BS_AND((*fa), t1);
+  t13 = BS_OR((*fc), t12);
+  t14 = BS_XOR(t11, t13);
+  t15 = BS_XOR((*fa), t14);
+  t16 = BS_AND((*fa), t10);
+  t17 = BS_AND((*fa), t5);
+  t18 = BS_OR((*fd), t17);
+  t19 = BS_XOR((*fa), t18);
+  t20 = BS_XOR(t16, t19);
+  t21 = BS_XOR(t6, t10);
+  t22 = BS_AND((*fe), t20);
+  t23 = BS_XOR(t15, t22);
+  *sa = t21;
+  *sb = t23;
 }
 
 static AYCW_INLINE void aycw_bs_stream_sbox2(dvbcsa_bs_word_t *fa, dvbcsa_bs_word_t *fb,
-               dvbcsa_bs_word_t *fc, dvbcsa_bs_word_t *fd,
+               dvbcsa_bs_word_t *fc,
+               dvbcsa_bs_word_t *fd,
                dvbcsa_bs_word_t *fe,
                dvbcsa_bs_word_t *sa, dvbcsa_bs_word_t *sb)
 {
-  dvbcsa_bs_word_t tmp0, tmp1, tmp2, tmp3;
-
-  tmp0 = BS_XOR (*fa, BS_XOR (BS_AND (*fb, BS_OR (*fc, *fd)), BS_XOR (*fc, BS_NOT (*fd))));
-  tmp1 = BS_OR (BS_AND (*fa, BS_XOR (*fb, *fd)), BS_AND (BS_OR (*fa, *fb), *fc));
-  tmp2 = BS_XOR (BS_AND (*fb, *fd), BS_OR (BS_AND (*fa, *fd), BS_XOR (*fb, BS_NOT (*fc))));
-  tmp3 = BS_OR (BS_AND (*fa, *fd), BS_XOR (*fa, BS_XOR (*fb, BS_AND (*fc, *fd))));
-
-  *sa = BS_XOR (tmp0, BS_AND (*fe, tmp1));
-  *sb = BS_XOR (tmp2, BS_AND (*fe, tmp3));
+  dvbcsa_bs_word_t t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23;
+  t0 = BS_OR((*fc), (*fd));
+  t1 = BS_AND((*fb), t0);
+  t2 = BS_XOR((*fc), (*fd));
+  t3 = BS_XOR(BS_VAL8(FF), t2);
+  t4 = BS_XOR(t1, t3);
+  t5 = BS_XOR((*fa), t4);
+  t6 = BS_XOR((*fb), t0);
+  t7 = BS_AND((*fa), t6);
+  t8 = BS_AND((*fb), (*fc));
+  t9 = BS_OR(t7, t8);
+  t10 = BS_AND((*fb), (*fd));
+  t11 = BS_AND((*fa), (*fd));
+  t12 = BS_XOR((*fb), (*fc));
+  t13 = BS_XOR(BS_VAL8(FF), t12);
+  t14 = BS_OR(t11, t13);
+  t15 = BS_XOR(t10, t14);
+  t16 = BS_AND((*fd), t3);
+  t17 = BS_XOR((*fb), t16);
+  t18 = BS_XOR((*fa), t17);
+  t19 = BS_OR(t11, t18);
+  t20 = BS_AND((*fe), t9);
+  t21 = BS_XOR(t5, t20);
+  t22 = BS_AND((*fe), t19);
+  t23 = BS_XOR(t15, t22);
+  *sa = t21;
+  *sb = t23;
 }
 
 static AYCW_INLINE void aycw_bs_stream_sbox3(dvbcsa_bs_word_t *fa, dvbcsa_bs_word_t *fb,
-               dvbcsa_bs_word_t *fc, dvbcsa_bs_word_t *fd,
+               dvbcsa_bs_word_t *fc,
+               dvbcsa_bs_word_t *fd,
                dvbcsa_bs_word_t *fe,
                dvbcsa_bs_word_t *sa, dvbcsa_bs_word_t *sb)
 {
-  dvbcsa_bs_word_t tmp0, tmp1, tmp2;
-
-  tmp0 = BS_XOR (*fa, BS_XOR (*fb, BS_XOR (BS_AND (*fc, BS_OR (*fa, *fd)), *fd)));
-  tmp1 = BS_XOR (BS_AND (*fa, *fc), BS_OR (BS_XOR (*fa, *fd), BS_XOR (BS_OR (*fb, *fc), BS_NOT (*fd))));
-  tmp2 = BS_XOR (*fa, BS_XOR (BS_AND (BS_XOR (*fb, *fc), *fd), *fc));
-
-  *sa = BS_XOR (tmp0, BS_AND (BS_NOT (*fe), tmp1));
-  *sb = BS_XOR (tmp2, *fe);
+  dvbcsa_bs_word_t t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16;
+  t0 = BS_OR((*fa), (*fd));
+  t1 = BS_AND((*fc), t0);
+  t2 = BS_XOR((*fd), t1);
+  t3 = BS_XOR((*fb), t2);
+  t4 = BS_XOR((*fa), t3);
+  t5 = BS_AND((*fa), (*fc));
+  t6 = BS_XOR((*fa), (*fd));
+  t7 = BS_NOT(BS_OR(t3, (*fc)));
+  t8 = BS_OR(t6, t7);
+  t9 = BS_ANDN(t8, t5);
+  t10 = BS_XOR((*fb), (*fc));
+  t11 = BS_AND((*fd), t10);
+  t12 = BS_XOR((*fc), t11);
+  t13 = BS_XOR((*fa), t12);
+  t14 = BS_ANDN(t9, (*fe));
+  t15 = BS_XOR(t4, t14);
+  t16 = BS_XOR((*fe), t13);
+  *sa = t15;
+  *sb = t16;
 }
 
 static AYCW_INLINE void aycw_bs_stream_sbox4(dvbcsa_bs_word_t *fa, dvbcsa_bs_word_t *fb,
-               dvbcsa_bs_word_t *fc, dvbcsa_bs_word_t *fd,
+               dvbcsa_bs_word_t *fc,
+               dvbcsa_bs_word_t *fd,
                dvbcsa_bs_word_t *fe,
                dvbcsa_bs_word_t *sa, dvbcsa_bs_word_t *sb)
 {
-  dvbcsa_bs_word_t tmp0, tmp1, tmp2;
-
-  tmp0 = BS_XOR (*fa, BS_OR (BS_AND (*fc, BS_XOR (*fa, *fd)), BS_XOR (*fb, BS_OR (*fc, BS_NOT (*fd)))));
-  tmp1 = BS_XOR (BS_AND (*fa, *fb), BS_XOR (*fb, BS_XOR (BS_AND (BS_OR (*fa, *fc), *fd), *fc)));
-  tmp2 = BS_XOR (*fa, BS_OR (BS_AND (*fb, *fc), BS_XOR (BS_OR (BS_AND (*fa, BS_XOR (*fb, *fd)), *fc), *fd)));
-
-  *sa = BS_XOR (tmp0, BS_AND (*fe, BS_XOR (tmp1, tmp0)));
-  *sb = BS_XOR (BS_XOR (*sa, tmp2), *fe);
+  dvbcsa_bs_word_t t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20;
+  t0 = BS_XOR((*fa), (*fd));
+  t1 = BS_AND((*fc), t0);
+  t2 = BS_OR((*fc), BS_NOT((*fd)));
+  t3 = BS_XOR((*fb), t2);
+  t4 = BS_OR(t1, t3);
+  t5 = BS_XOR((*fa), t4);
+  t6 = BS_AND((*fa), (*fb));
+  t7 = BS_OR((*fa), t2);
+  t8 = BS_XOR((*fd), t7);
+  t9 = BS_XOR(BS_VAL8(FF), t8);
+  t10 = BS_XOR((*fc), t9);
+  t11 = BS_XOR((*fb), t10);
+  t12 = BS_XOR(t6, t11);
+  t13 = BS_XOR(t4, t12);
+  t14 = BS_XOR(BS_VAL8(FF), t13);
+  t15 = BS_XOR((*fa), t14);
+  t16 = BS_XOR(t5, t12);
+  t17 = BS_AND((*fe), t16);
+  t18 = BS_XOR(t5, t17);
+  t19 = BS_XOR(t15, t18);
+  t20 = BS_XOR((*fe), t19);
+  *sa = t18;
+  *sb = t20;
 }
 
 static AYCW_INLINE void aycw_bs_stream_sbox5(dvbcsa_bs_word_t *fa, dvbcsa_bs_word_t *fb,
-               dvbcsa_bs_word_t *fc, dvbcsa_bs_word_t *fd,
+               dvbcsa_bs_word_t *fc,
+               dvbcsa_bs_word_t *fd,
                dvbcsa_bs_word_t *fe,
                dvbcsa_bs_word_t *sa, dvbcsa_bs_word_t *sb)
 {
-  dvbcsa_bs_word_t tmp0, tmp1, tmp2, tmp3;
-
-  tmp0 = BS_OR (BS_XOR (BS_AND (*fa, BS_OR (*fb, *fc)), *fb), BS_XOR (BS_OR (BS_XOR (*fa, *fc), *fd), BS_VAL8(FF)));
-  tmp1 = BS_XOR (*fb, BS_AND (BS_XOR (*fc, *fd), BS_XOR (*fc, BS_OR (*fb, BS_XOR (*fa, *fd)))));
-  tmp2 = BS_XOR (BS_AND (*fa, *fc), BS_XOR (*fb, BS_AND (BS_OR (*fb, BS_XOR (*fa, *fc)), *fd)));
-  tmp3 = BS_OR (BS_AND (BS_XOR (*fa, *fb), BS_XOR (*fc, BS_VAL8(FF))), *fd);
-
-  *sa = BS_XOR (tmp0, BS_AND (*fe, tmp1));
-  *sb = BS_XOR (tmp2, BS_AND (*fe, tmp3));
+  dvbcsa_bs_word_t t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24;
+  t0 = BS_OR((*fb), (*fc));
+  t1 = BS_AND((*fa), t0);
+  t2 = BS_XOR((*fb), t1);
+  t3 = BS_XOR((*fa), (*fc));
+  t4 = BS_OR((*fd), t3);
+  t5 = BS_XOR(BS_VAL8(FF), t4);
+  t6 = BS_OR(t2, t5);
+  t7 = BS_XOR((*fc), (*fd));
+  t8 = BS_XOR((*fa), (*fd));
+  t9 = BS_OR((*fb), t8);
+  t10 = BS_XOR((*fc), t9);
+  t11 = BS_AND(t7, t10);
+  t12 = BS_XOR((*fb), t11);
+  t13 = BS_AND((*fa), (*fc));
+  t14 = BS_OR((*fb), t3);
+  t15 = BS_AND((*fd), t14);
+  t16 = BS_XOR((*fb), t15);
+  t17 = BS_XOR(t13, t16);
+  t18 = BS_XOR(t8, t17);
+  t19 = BS_AND(t10, t18);
+  t20 = BS_OR(t15, t19);
+  t21 = BS_AND((*fe), t12);
+  t22 = BS_XOR(t6, t21);
+  t23 = BS_AND((*fe), t20);
+  t24 = BS_XOR(t17, t23);
+  *sa = t22;
+  *sb = t24;
 }
 
 static AYCW_INLINE void aycw_bs_stream_sbox6(dvbcsa_bs_word_t *fa, dvbcsa_bs_word_t *fb,
-               dvbcsa_bs_word_t *fc, dvbcsa_bs_word_t *fd,
+               dvbcsa_bs_word_t *fc,
+               dvbcsa_bs_word_t *fd,
                dvbcsa_bs_word_t *fe,
                dvbcsa_bs_word_t *sa, dvbcsa_bs_word_t *sb)
 {
-  dvbcsa_bs_word_t tmp0, tmp1, tmp2, tmp3;
-
-  tmp0 = BS_XOR (BS_AND (BS_AND (*fa, *fc), *fd), BS_XOR (BS_AND (*fb, BS_OR (*fa, *fd)), *fc));
-  tmp1 = BS_NOT (BS_AND (BS_XOR (*fa, *fc), *fd));
-  tmp2 = BS_XOR (BS_AND (*fa, BS_OR (*fb, *fc)), BS_XOR (*fb, BS_OR (BS_AND (*fb, *fc), *fd)));
-  tmp3 = BS_AND (*fc, BS_XOR (BS_AND (*fa, BS_XOR (*fb, *fd)), BS_OR (*fb, *fd)));
-
-  *sa = BS_XOR (tmp0, BS_AND (*fe, tmp1));
-  *sb = BS_XOR (tmp2, BS_AND (*fe, tmp3));
+  dvbcsa_bs_word_t t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20;
+  t0 = BS_AND((*fa), (*fc));
+  t1 = BS_AND((*fd), t0);
+  t2 = BS_OR((*fa), (*fd));
+  t3 = BS_AND((*fb), t2);
+  t4 = BS_XOR((*fc), t3);
+  t5 = BS_XOR(t1, t4);
+  t6 = BS_XOR((*fa), (*fc));
+  t7 = BS_AND((*fd), t6);
+  t8 = BS_ANDN((*fe), t7);
+  t9 = BS_OR(t0, t3);
+  t10 = BS_AND((*fa), t9);
+  t11 = BS_AND((*fb), (*fc));
+  t12 = BS_OR((*fd), t11);
+  t13 = BS_XOR((*fb), t12);
+  t14 = BS_XOR(t10, t13);
+  t15 = BS_XOR(t5, t8);
+  t16 = BS_AND(t9, t15);
+  t17 = BS_ANDN(t12, t16);
+  t18 = BS_AND((*fc), t17);
+  t19 = BS_AND((*fe), t18);
+  t20 = BS_XOR(t14, t19);
+  *sa = t15;
+  *sb = t20;
 }
 
 static AYCW_INLINE void aycw_bs_stream_sbox7(dvbcsa_bs_word_t *fa, dvbcsa_bs_word_t *fb,
-               dvbcsa_bs_word_t *fc, dvbcsa_bs_word_t *fd,
+               dvbcsa_bs_word_t *fc,
+               dvbcsa_bs_word_t *fd,
                dvbcsa_bs_word_t *fe,
                dvbcsa_bs_word_t *sa, dvbcsa_bs_word_t *sb)
 {
-  dvbcsa_bs_word_t tmp0, tmp1, tmp2, tmp3;
-
-  tmp0 = BS_XOR (*fb, BS_OR (BS_AND (*fc, *fd), BS_XOR (*fa, BS_XOR (*fc, *fd))));
-  tmp1 = BS_AND (BS_OR (*fb, *fd), BS_OR (BS_AND (*fa, *fc), BS_XOR (*fb, BS_XOR (*fc, *fd))));
-  tmp2 = BS_XOR (BS_OR (*fa, *fb), BS_XOR (BS_AND (*fc, BS_OR (*fb, *fd)), *fd));
-  tmp3 = BS_OR (*fd, BS_XOR (BS_AND (*fa, *fc), BS_VAL8(FF)));
-
-  *sa = BS_XOR (tmp0, BS_AND (*fe, tmp1));
-  *sb = BS_XOR (tmp2, BS_AND (*fe, tmp3));
+  dvbcsa_bs_word_t t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19;
+  t0 = BS_AND((*fc), (*fd));
+  t1 = BS_XOR((*fc), (*fd));
+  t2 = BS_XOR((*fa), t1);
+  t3 = BS_OR(t0, t2);
+  t4 = BS_XOR((*fb), t3);
+  t5 = BS_OR((*fb), (*fd));
+  t6 = BS_AND((*fa), (*fc));
+  t7 = BS_XOR((*fb), t1);
+  t8 = BS_OR(t6, t7);
+  t9 = BS_AND(t5, t8);
+  t10 = BS_OR((*fa), (*fb));
+  t11 = BS_AND((*fc), t5);
+  t12 = BS_XOR((*fd), t11);
+  t13 = BS_XOR(t10, t12);
+  t14 = BS_XOR(BS_VAL8(FF), t6);
+  t15 = BS_OR((*fd), t14);
+  t16 = BS_AND((*fe), t9);
+  t17 = BS_XOR(t4, t16);
+  t18 = BS_AND((*fe), t15);
+  t19 = BS_XOR(t13, t18);
+  *sa = t17;
+  *sb = t19;
 }
 
 
@@ -412,7 +529,7 @@ AYCW_INLINE void aycw__vRound(aycw_tstPQXYZ     *stPQXYZ,
     dvbcsa_bs_word_t  BS_Enew[4];
 
 
-    aycw__ShiftRegisterLeft( stRegister->A_BS, 4, 80);
+    aycw__ShiftRegisterLeft( stRegister->A_BS, 4, 44);
     for (k = 0; k < 4; k++)
     {
         stRegister->A_BS[k] = stRegister->A_BS[k+40]; 
@@ -446,7 +563,7 @@ AYCW_INLINE void aycw__vRound(aycw_tstPQXYZ     *stPQXYZ,
     }
     BS_TMP_B[0] = BS_TMP_B[4];
 
-    aycw__ShiftRegisterLeft( stRegister->B_BS, 4, 80);
+    aycw__ShiftRegisterLeft(stRegister->B_BS, 4, 44);
 
     for ( k = 0; k < 4; k++)
     {

@@ -84,6 +84,7 @@ static inline __m256i avx2_shr(__m256i v, int n) {
 #define BS_XOR(a, b)    _mm256_xor_si256((a), (b))
 #define BS_XOREQ(a, b)  { dvbcsa_bs_word_t *_t = &(a); *_t = _mm256_xor_si256(*_t, (b)); }
 #define BS_NOT(a)       _mm256_andnot_si256((a), BS_VAL8(ff))
+#define BS_ANDN(a, b)   _mm256_andnot_si256((b), (a))   /* a & ~b */
 
 /* ---- shifts ---- */
 #define BS_SHL(a, n)    avx2_shl((a), (n))

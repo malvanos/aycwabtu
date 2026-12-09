@@ -65,9 +65,9 @@ AMD Ryzen 7 5700X (8 cores / 16 threads), Radeon RX 6600 (gfx1032).
 
 | Threads | Mcw/s | Scaling |
 |---------|-------|---------|
-| 1       | 36.2  | 1.0x    |
-| 4       | 131.1 | 3.6x    |
-| 8       | 262.1 | 7.2x    |
+| 1       | 37.3  | 1.0x    |
+| 4       | 131.1 | 3.5x    |
+| 8       | 262.1 | 7.0x    |
 
 (CPU-only rates, new S-box circuit; OpenCL GPU is measured separately below.)
 

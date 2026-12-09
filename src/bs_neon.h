@@ -29,6 +29,7 @@ static inline uint32x4_t neon_set_epi32(uint32_t n, uint32_t m,
 #define BS_XOR(a, b)    veorq_u32((a), (b))
 #define BS_XOREQ(a, b)  { dvbcsa_bs_word_t *_t = &(a); *_t = veorq_u32(*_t, (b)); }
 #define BS_NOT(a)       vmvnq_u32(a)
+#define BS_ANDN(a, b)   vbicq_u32((a), (b))              /* a & ~b */
 
 /* 128-bit bitwise shift via union type-punning.  The compiler (Clang -O2)
    eliminates the union entirely and generates optimal lane-extract/shift/
