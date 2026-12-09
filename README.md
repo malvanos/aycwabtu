@@ -51,13 +51,30 @@ hybrid benchmark `-b -c` reports ~79 Mcw/s combined)
 
 performance (x86_64, AMD Ryzen 7 5700X)
 ---------------------------------------
-Single-thread (AVX2 SIMD, 256-bit batch): **~36.2 Mcw/s**
-Single-thread (SSE2 SIMD, 128-bit batch): **~20.1 Mcw/s**
+Single-thread (AVX2 SIMD, 256-bit batch): **~37.2 Mcw/s**
+Single-thread (SSE2 SIMD, 128-bit batch): **~21.1 Mcw/s**
 Single-thread (32-bit scalar fallback):   ~5.3 Mcw/s
 
 The block S-box boolean circuit (666 ops, `BOOLMODE 12` in `src/bs_block_ab.c`)
 replaced the 1881-op Diett expression: single-thread AVX2 went from ~25.5 to
 ~36.2 Mcw/s (+42%) on this machine.
+
+The block S-box gate schedule is emitted in kill-first DAG order
+(`sbox/anf_cse.py --emit-scheduled`) to shorten live ranges under the
+16-register SIMD limit. Profiling showed the 666-op circuit is
+register-spill-bound (over half the samples are vmovdqa stack traffic);
+reordering the gates is neutral on AVX2 but +4% on SSE2. Grouped-output
+synthesis was also evaluated and rejected: recomputing cross-group
+monomials costs far more ops (8 groups of 1 = 2077 ops, peak liveness
+~123) than it saves in spills - the 666-op full-CSE circuit is at the
+ops-vs-spills optimum for this function.
+
+The stream cipher got the same treatment as the block cipher: the 7
+hand-written 5-bit S-boxes were re-synthesized with a gate-level search
+(NOT-folding into `BS_ANDN`, common-subexpression sharing; 172 -> 154
+word-ops; `sbox/stream_sbox_synth.py`) and the shift-register window in
+`aycw__vRound` was shrunk from 80 to the 44 live words. AVX2 ~36.2 ->
+~37.2 Mcw/s, SSE2 ~20.1 -> ~21.1 Mcw/s.
 
 performance (Linux x86_64, AMD Radeon RX 6600 / ROCm OpenCL)
 ------------------------------------------------------------

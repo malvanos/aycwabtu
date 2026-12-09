@@ -163,6 +163,114 @@ def _tt_of_var(v):
     return t
 
 
+# ---------------------------------------------------------------- scheduling
+def build_full_dag(signals, out_sigs):
+    """signals + per-output XOR chain gates as explicit DAG nodes.
+    Returns (gates, out_final) where out_final[bit] is the signal id of the
+    output value (or None for constant zero)."""
+    gates = list(signals)
+    nid = max(w for _, _, _, w in gates) + 1
+    out_final = {}
+    for bit in range(8):
+        terms = sorted(out_sigs[bit])
+        if not terms:
+            out_final[bit] = None
+            continue
+        cur = terms[0]
+        for t in terms[1:]:
+            gates.append(("XOR", cur, t, nid))
+            nid += 1
+            cur = nid - 1
+        out_final[bit] = cur
+    return gates, out_final
+
+
+def _is_leaf(s):
+    return s < 8 or s == -1
+
+
+def schedule(gates):
+    """Kill-first greedy DAG scheduling to minimize simultaneous live
+    values (the 666-op circuit needs far more intermediates than there are
+    vector registers; statement order drives the compiler's spill count).
+
+    At each step pick the ready gate that
+      1. kills the most operands (their last use),
+      2. whose operands have the fewest total remaining uses (close to
+         death),
+      3. that was created latest (deeper in the DAG -> shorter distance
+         to its consumers).
+    Returns (order, peak_live) with order = list of gate indices."""
+    n = len(gates)
+    gate_of = {w: i for i, (_, _, _, w) in enumerate(gates)}
+    consumers = {}
+    for i, (_, a, b, _) in enumerate(gates):
+        for x in (a, b):
+            consumers.setdefault(x, []).append(i)
+    remaining = {x: len(v) for x, v in consumers.items()}
+    computed = set()
+    order = []
+    peak = 0
+    while len(order) < n:
+        ready = [i for i in range(n)
+                 if i not in computed
+                 and (_is_leaf(gates[i][1]) or gate_of[gates[i][1]] in computed)
+                 and (_is_leaf(gates[i][2]) or gate_of[gates[i][2]] in computed)]
+        assert ready, "DAG has a cycle or bad index"
+        best = max(ready, key=lambda i: (
+            sum(1 for x in (gates[i][1], gates[i][2])
+                if not _is_leaf(x) and remaining[x] == 1),
+            -sum(remaining.get(x, 1) for x in (gates[i][1], gates[i][2])
+                 if not _is_leaf(x)),
+            -i))
+        order.append(best)
+        computed.add(best)
+        for x in (gates[best][1], gates[best][2]):
+            if x in remaining:
+                remaining[x] -= 1
+        live = 8 + sum(1 for s in computed if remaining.get(s, 0) > 0)
+        if live > peak:
+            peak = live
+    return order, peak
+
+
+def peak_liveness_of(gates, order):
+    consumers = {}
+    for i, (_, a, b, _) in enumerate(gates):
+        for x in (a, b):
+            consumers.setdefault(x, []).append(i)
+    remaining = {x: len(v) for x, v in consumers.items()}
+    peak = 0
+    for i in order:
+        for x in (gates[i][1], gates[i][2]):
+            if x in remaining:
+                remaining[x] -= 1
+        computed = set(order[:order.index(i) + 1])
+        live = 8 + sum(1 for s in computed if remaining.get(s, 0) > 0)
+        if live > peak:
+            peak = live
+    return peak
+
+
+def emit_scheduled_bitslice(gates, order, out_final):
+    """BOOLMODE 12 body with gates emitted in scheduled order."""
+    lines = ["      dvbcsa_bs_word_t all1 = BS_VAL8(ff);"]
+    final_of = {w: bit for bit, w in
+                ((b, out_final[b]) for b in range(8)) if w is not None}
+    for i in order:
+        op, a, b, w = gates[i]
+        mop = "BS_AND" if op == "AND" else "BS_XOR"
+        e = f"{mop}({_expr(a, None)}, {_expr(b, None)})"
+        if w in final_of:
+            lines.append(f"      out[{final_of[w]}] = {e};")
+        else:
+            lines.append(f"      dvbcsa_bs_word_t s_{w} = {e};")
+    for bit in range(8):
+        if out_final[bit] is None:
+            lines.append(f"      out[{bit}] = BS_VAL8(00);")
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- emit
 def emit_scalar(signals, out_sigs, path):
     lines = ["#include <stdio.h>", "typedef int batch;", ""]
@@ -250,6 +358,15 @@ def main():
         body = emit_bitslice(signals, out_sigs)
         open("/tmp/anf_cse_bitslice.inc", "w").write(body + "\n")
         print("emitted /tmp/anf_cse_bitslice.inc (BS_AND/BS_XOR body for bs_block_ab.c)")
+
+    if "--emit-scheduled" in sys.argv:
+        gates, out_final = build_full_dag(signals, out_sigs)
+        order, peak = schedule(gates)
+        orig_peak = peak_liveness_of(gates, list(range(len(gates))))
+        print(f"peak live values: synthesis order {orig_peak}, scheduled {peak}")
+        body = emit_scheduled_bitslice(gates, order, out_final)
+        open("/tmp/anf_cse_scheduled.inc", "w").write(body + "\n")
+        print(f"emitted /tmp/anf_cse_scheduled.inc ({len(gates)} ops, kill-first order)")
     return 0 if bad == 0 else 1
 
 
