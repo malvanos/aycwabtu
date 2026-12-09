@@ -37,3 +37,7 @@ ocl_info
 
 # local agent scratch
 .claude/
+
+# csa-standalone build artifacts
+csa-standalone/*.o
+csa-standalone/test_csa

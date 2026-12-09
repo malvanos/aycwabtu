@@ -12,6 +12,7 @@ It uses parallel bit slice technique. Other csa parallel bit slice implementatio
 features
 --------
 * fast brute force key calculation due to bit sliced crack algorithm (AVX2, SSE2, NEON, and 32-bit scalar CPU versions available)
+* **optimized bitsliced block S-box** — the S-box runs as a 666-op shared boolean circuit (ANF + cross-output common-subexpression elimination) instead of the 1881-op Diett form; ~1.4x faster single-thread AVX2. Regenerate with `sbox/anf_cse.py`
 * **run-time SIMD auto-detection** — every backend the architecture can compile is linked into one binary and the best one is picked at start-up (`-S auto`, default), or selected manually with `-S sse2|avx2|neon|scalar`. `-S list` shows what is available
 * **OpenCL / GPU support** — `-g` flag offloads the brute force to the GPU via an OpenCL kernel (`src/aycwabtu.cl`)
 * **simultaneous CPU + GPU mode** — `-c` or `--cpu-gpu` runs CPU threads and GPU in parallel with dynamic chunk-based work sharing; benchmark (`-b --cpu-gpu`) and self-test (`-s --cpu-gpu`) modes are also supported
@@ -39,10 +40,15 @@ Single-thread (NEON SIMD, 128-bit batch): **~9.5 Mcw/s**
 
 OpenCL **GPU** (Apple M2 Pro): **~86 Mcw/s** (best single result)
 
-performance (x86_64)
---------------------
-Single-thread (AVX2 SIMD, 256-bit batch): **~23.6 Mcw/s**
-Single-thread (SSE2 SIMD, 128-bit batch): **~12.8 Mcw/s** (AVX2 ≈ 1.8× faster)
+performance (x86_64, AMD Ryzen 7 5700X)
+---------------------------------------
+Single-thread (AVX2 SIMD, 256-bit batch): **~36.2 Mcw/s**
+Single-thread (SSE2 SIMD, 128-bit batch): **~20.1 Mcw/s**
+Single-thread (32-bit scalar fallback):   ~5.3 Mcw/s
+
+The block S-box boolean circuit (666 ops, `BOOLMODE 12` in `src/bs_block_ab.c`)
+replaced the 1881-op Diett expression: single-thread AVX2 went from ~25.5 to
+~36.2 Mcw/s (+42%) on this machine.
 
 performance (Linux x86_64, AMD Radeon RX 6600 / ROCm OpenCL)
 ------------------------------------------------------------
@@ -50,9 +56,11 @@ AMD Ryzen 7 5700X (8 cores / 16 threads), Radeon RX 6600 (gfx1032).
 
 | Threads | Mcw/s | Scaling |
 |---------|-------|---------|
-| 1       | 12.7  | 1.0x    |
-| 4       | 65.5  | 5.2x    |
-| 8       | 131.1 | 10.4x   |
+| 1       | 36.2  | 1.0x    |
+| 4       | 131.1 | 3.6x    |
+| 8       | 262.1 | 7.2x    |
+
+(CPU-only rates, new S-box circuit; OpenCL GPU is measured separately below.)
 
 OpenCL **GPU** (Radeon RX 6600 / ROCm): `Mcw/s` vs. launch chunk size.
 The default is now 262144 outer keys per launch.
@@ -80,7 +88,6 @@ to do list
 ----------
 * pin the search thread(s) to a specific core (CPU affinity)
 * auto-set the number of threads from the number of available cores (fall back to a sensible default)
-* optimize the block sbox boolean equations. Only slightly faster with 128 bits. See da_diett.pdf Chpt. 3.1
 * Ctrl-C handling on linux/windows
 * block decrypt first (does not depend on stream). Then stream afterwards, stop XORing immediately if foreseeable there is no PES header
 
