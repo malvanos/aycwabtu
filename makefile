@@ -33,7 +33,6 @@ CFLAGS      = \
     -std=c++17                          \
     -I src/libdvbcsa/dvbcsa             \
     -O2                                 \
-    -flto                               \
     -DGITHASH=\"$(GITHASH)\"
 
 # Neutral translation units (main.cpp, ts.c, ocl.cpp, libdvbcsa, tsgen.c)
@@ -125,7 +124,7 @@ obj/libdvbcsa/%.o : src/libdvbcsa/%.c
 	@mkdir -p $(@D)
 	$(CC) -c -MD $(CFLAGS) -o $@ $<
 
-LDFLAGS     = -flto
+LDFLAGS     =
 ifeq ($(UNAME_S),Linux)
     LDFLAGS += -s   # + -static added below for CPU-only (non-OpenCL) builds
 endif

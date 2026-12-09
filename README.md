@@ -51,9 +51,9 @@ hybrid benchmark `-b -c` reports ~79 Mcw/s combined)
 
 performance (x86_64, AMD Ryzen 7 5700X)
 ---------------------------------------
-Single-thread (AVX2 SIMD, 256-bit batch): **~38.4 Mcw/s**
+Single-thread (AVX2 SIMD, 256-bit batch): **~40.6 Mcw/s**
 Single-thread (SSE2 SIMD, 128-bit batch): **~21.1 Mcw/s**
-Single-thread (32-bit scalar fallback):   ~5.3 Mcw/s
+Single-thread (32-bit scalar fallback):   ~5.9 Mcw/s
 
 The block S-box boolean circuit (666 ops, `BOOLMODE 12` in `src/bs_block_ab.c`)
 replaced the 1881-op Diett expression: single-thread AVX2 went from ~25.5 to
@@ -65,7 +65,7 @@ threads, 143k restarts, iterated local search with per-thread candidate
 windows) over the Boyar-Peralta/Paar greedy synthesis family. Best
 found: 657 2-input ops (from 666; Diett was 1881), emitted in
 kill-first DAG order to shorten live ranges (single-thread AVX2 ~36.2
--> ~38.4 Mcw/s). Grouped-output synthesis was evaluated and rejected:
+-> ~38.4 Mcw/s; ~40.6 after dropping -flto). Grouped-output synthesis was evaluated and rejected:
 recomputing cross-group monomials costs far more ops (8 groups of 1 =
 2077 ops) than it saves in spills. Profiling shows the circuit is
 register-spill-bound (over half the samples are vmovdqa stack traffic);
@@ -85,7 +85,7 @@ AMD Ryzen 7 5700X (8 cores / 16 threads), Radeon RX 6600 (gfx1032).
 
 | Threads | Mcw/s | Scaling |
 |---------|-------|---------|
-| 1       | 38.4  | 1.0x    |
+| 1       | 40.6  | 1.0x    |
 | 4       | 131.1 | 3.5x    |
 | 8       | 262.1 | 7.0x    |
 
@@ -131,7 +131,7 @@ recent updates (2026-07)
 * **NEON SIMD support** — ARM64 128-bit SIMD via NEON intrinsics, 2.7x faster single-thread throughput on Apple Silicon
 * **Multi-threading** — `-p <n>` flag for parallel brute force across n threads with near-linear scaling
 * **C++17 conversion** — rewritten main in C++17 with Settings struct, exception-based error handling, `std::string_view` argument parsing, `std::thread` parallelism, `std::atomic` coordination
-* **Compiler optimizations** — `-flto` for +9% single-thread throughput (per-backend SIMD flags only; no global `-march=native` so the binary runs on any CPU of that family)
+* **Compiler optimizations** — dropped `-flto`: with the 657-op S-box circuit, GCC LTO's cross-TU inlining/regalloc decisions cost ~5% on AVX2 (38.4 -> 40.6 Mcw/s) and ~8% on scalar. Per-backend SIMD flags only; no global `-march=native` so the binary runs on any CPU of that family
 * **Algorithmic improvements** — stream decrypt reduced from 25 to 24 bits (only 3 bytes needed for PES check), `std::memcpy` for block init copy
 * **C++17 compatibility fixes** — removed `register` keywords, added explicit casts, fixed const-correctness throughout
 * **Build system** — platform detection decoupled from SIMD choice: all compilable backends are built (per-backend `obj/<backend>/` objects with `-DPARALLEL_MODE=<n>` + backend flags and symbol renaming via `src/bs_rename.h`), linked into one binary, selected at run time by `src/bs_dispatch.cpp`; C++17 standard, LTO
