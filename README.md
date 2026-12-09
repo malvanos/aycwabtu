@@ -51,7 +51,7 @@ hybrid benchmark `-b -c` reports ~79 Mcw/s combined)
 
 performance (x86_64, AMD Ryzen 7 5700X)
 ---------------------------------------
-Single-thread (AVX2 SIMD, 256-bit batch): **~37.2 Mcw/s**
+Single-thread (AVX2 SIMD, 256-bit batch): **~38.4 Mcw/s**
 Single-thread (SSE2 SIMD, 128-bit batch): **~21.1 Mcw/s**
 Single-thread (32-bit scalar fallback):   ~5.3 Mcw/s
 
@@ -59,15 +59,18 @@ The block S-box boolean circuit (666 ops, `BOOLMODE 12` in `src/bs_block_ab.c`)
 replaced the 1881-op Diett expression: single-thread AVX2 went from ~25.5 to
 ~36.2 Mcw/s (+42%) on this machine.
 
-The block S-box gate schedule is emitted in kill-first DAG order
-(`sbox/anf_cse.py --emit-scheduled`) to shorten live ranges under the
-16-register SIMD limit. Profiling showed the 666-op circuit is
+The block S-box circuit is synthesized by `sbox/anf_cse.py` and searched
+by `sbox/block_sbox_search.cpp`: a C++ randomized-restart search (8
+threads, 143k restarts, iterated local search with per-thread candidate
+windows) over the Boyar-Peralta/Paar greedy synthesis family. Best
+found: 657 2-input ops (from 666; Diett was 1881), emitted in
+kill-first DAG order to shorten live ranges (single-thread AVX2 ~36.2
+-> ~38.4 Mcw/s). Grouped-output synthesis was evaluated and rejected:
+recomputing cross-group monomials costs far more ops (8 groups of 1 =
+2077 ops) than it saves in spills. Profiling shows the circuit is
 register-spill-bound (over half the samples are vmovdqa stack traffic);
-reordering the gates is neutral on AVX2 but +4% on SSE2. Grouped-output
-synthesis was also evaluated and rejected: recomputing cross-group
-monomials costs far more ops (8 groups of 1 = 2077 ops, peak liveness
-~123) than it saves in spills - the 666-op full-CSE circuit is at the
-ops-vs-spills optimum for this function.
+within the full-CSE family the op count is near the floor, so remaining
+CPU gains are small - the big wins left are elsewhere (see below).
 
 The stream cipher got the same treatment as the block cipher: the 7
 hand-written 5-bit S-boxes were re-synthesized with a gate-level search
@@ -82,7 +85,7 @@ AMD Ryzen 7 5700X (8 cores / 16 threads), Radeon RX 6600 (gfx1032).
 
 | Threads | Mcw/s | Scaling |
 |---------|-------|---------|
-| 1       | 37.3  | 1.0x    |
+| 1       | 38.4  | 1.0x    |
 | 4       | 131.1 | 3.5x    |
 | 8       | 262.1 | 7.0x    |
 

@@ -22,8 +22,10 @@ The result is verified against all 256 S-box entries and emitted as:
 
 Usage:  python3 anf_cse.py [--emit-bitslice]
 """
+import random
 import re
 import sys
+import time
 from collections import Counter
 
 HERE = __file__
@@ -50,7 +52,10 @@ def anf_of_bit(tbl, bit):
 
 
 # ---------------------------------------------------------------- synthesis
-def synth_monos(monos_per_out):
+def synth_monos(monos_per_out, rng=None):
+    """Boyar-Peralta AND stage + Paar XOR stage.  With rng set, both greedy
+    choices are made randomly among near-max candidates (randomized
+    restarts explore better sharing than the single deterministic run)."""
     fan = Counter()                     # distinct monomial -> #outputs using it
     for o in monos_per_out:
         fan.update(set(o))
@@ -85,7 +90,12 @@ def synth_monos(monos_per_out):
                     freq[(sigs[i], sigs[j])] += w
         if not freq:
             break
-        (u, v), _ = freq.most_common(1)[0]
+        maxw = max(freq.values())
+        if rng is None:
+            (u, v), _ = freq.most_common(1)[0]
+        else:
+            cands = [p for p, w in freq.items() if w == maxw]
+            (u, v) = rng.choice(cands)
         w_id = next_id; next_id += 1
         sig_vars[w_id] = sig_vars[u] | sig_vars[v]
         signals.append(("AND", u, v, w_id))
@@ -114,9 +124,14 @@ def synth_monos(monos_per_out):
                     co[(ss[i], ss[j])] += 1
         if not co:
             break
-        (a, b), k = co.most_common(1)[0]
-        if k < 2:
+        maxk = max(co.values())
+        if maxk < 2:
             break
+        if rng is None:
+            (a, b), k = co.most_common(1)[0]
+        else:
+            cands = [p for p, k in co.items() if k == maxk]
+            (a, b) = rng.choice(cands)
         t = next_id; next_id += 1
         signals.append(("XOR", a, b, t))
         xor_count += 1
@@ -189,7 +204,7 @@ def _is_leaf(s):
     return s < 8 or s == -1
 
 
-def schedule(gates):
+def schedule(gates, tie_last=True):
     """Kill-first greedy DAG scheduling to minimize simultaneous live
     values (the 666-op circuit needs far more intermediates than there are
     vector registers; statement order drives the compiler's spill count).
@@ -199,7 +214,9 @@ def schedule(gates):
       2. whose operands have the fewest total remaining uses (close to
          death),
       3. that was created latest (deeper in the DAG -> shorter distance
-         to its consumers).
+         to its consumers).  tie_last=False prefers the earliest-created
+         (shallow lattice nodes first), which often schedules better on
+         randomized-restart circuits.
     Returns (order, peak_live) with order = list of gate indices."""
     n = len(gates)
     gate_of = {w: i for i, (_, _, _, w) in enumerate(gates)}
@@ -222,7 +239,7 @@ def schedule(gates):
                 if not _is_leaf(x) and remaining[x] == 1),
             -sum(remaining.get(x, 1) for x in (gates[i][1], gates[i][2])
                  if not _is_leaf(x)),
-            -i))
+            -i if tie_last else i))
         order.append(best)
         computed.add(best)
         for x in (gates[best][1], gates[best][2]):
@@ -359,7 +376,7 @@ def main():
         open("/tmp/anf_cse_bitslice.inc", "w").write(body + "\n")
         print("emitted /tmp/anf_cse_bitslice.inc (BS_AND/BS_XOR body for bs_block_ab.c)")
 
-    if "--emit-scheduled" in sys.argv:
+    if "--emit-scheduled" in sys.argv or "--search" not in sys.argv:
         gates, out_final = build_full_dag(signals, out_sigs)
         order, peak = schedule(gates)
         orig_peak = peak_liveness_of(gates, list(range(len(gates))))
@@ -367,6 +384,75 @@ def main():
         body = emit_scheduled_bitslice(gates, order, out_final)
         open("/tmp/anf_cse_scheduled.inc", "w").write(body + "\n")
         print(f"emitted /tmp/anf_cse_scheduled.inc ({len(gates)} ops, kill-first order)")
+
+    if "--search" in sys.argv:
+        n = int(sys.argv[sys.argv.index("--search") + 1])
+        rng = random.Random(20261209)
+        monos = [anf_of_bit(tbl, b) for b in range(8)]
+        best = (ands + xors, signals, out_sigs)
+        t0 = time.time()
+        for i in range(n):
+            mp = [list(o) for o in monos]
+            sg, os_, a2, x2, _ = synth_monos(mp, rng)
+            if verify(tbl, sg, os_) != 0:
+                continue
+            tot = a2 + x2
+            if tot < best[0]:
+                best = (tot, sg, os_)
+                print(f"  restart {i}: {a2} AND + {x2} XOR = {tot} ops (new best)")
+            if (i + 1) % 20 == 0:
+                print(f"  ... {i + 1}/{n} restarts, best {best[0]} ops, "
+                      f"{time.time() - t0:.0f}s")
+        tot, sg, os_ = best
+        a2 = sum(1 for g in sg if g[0] == "AND")
+        x2 = tot - a2
+        print(f"search result: best {tot} ops ({a2} AND + {x2} XOR) "
+              f"vs deterministic 666")
+        if tot < ands + xors:
+            gates, out_final = build_full_dag(sg, os_)
+            o1, p1 = schedule(gates, tie_last=True)
+            o2, p2 = schedule(gates, tie_last=False)
+            order, peak = (o1, p1) if p1 <= p2 else (o2, p2)
+            assert verify(tbl, sg, os_) == 0
+            body = emit_scheduled_bitslice(gates, order, out_final)
+            open("/tmp/anf_cse_scheduled.inc", "w").write(body + "\n")
+            print(f"emitted /tmp/anf_cse_scheduled.inc from best circuit "
+                  f"({len(gates)} ops, scheduled peak {peak})")
+    if "--from-search" in sys.argv:
+        # load a circuit emitted by sbox/block_sbox_search.cpp, verify it
+        # against the S-box truth table, schedule and emit BOOLMODE 12 body.
+        # C ids: 0..7 = inputs, 8 = const ones, 9+k = gate k.
+        path = sys.argv[sys.argv.index("--from-search") + 1]
+        remap = {i: i for i in range(8)}
+        remap[8] = -1
+        signals_s = []
+        out_sets = [[] for _ in range(8)]
+        for line in open(path):
+            p = line.split()
+            if not p or p[0] == "#":
+                continue
+            if p[0] == "G":
+                w = 8 + len(signals_s)
+                signals_s.append((p[1], remap[int(p[2])], remap[int(p[3])], w))
+                remap[9 + len(signals_s) - 1] = w
+            elif p[0] == "S":
+                out_sets[int(p[1])] = [remap[int(x)] for x in p[2:]]
+        out_sigs2 = [set(t) for t in out_sets]
+        bad2 = verify(tbl, signals_s, out_sigs2)
+        if bad2:
+            print(f"from-search: FAIL - {bad2} mismatches vs truth table")
+            return 1
+        print(f"from-search: {len(signals_s)} shared gates verified")
+        gd, out_final = build_full_dag(signals_s, out_sigs2)
+        o1, p1 = schedule(gd, tie_last=True)
+        o2, p2 = schedule(gd, tie_last=False)
+        order, peak = (o1, p1) if p1 <= p2 else (o2, p2)
+        body = emit_scheduled_bitslice(gd, order, out_final)
+        open("/tmp/anf_cse_scheduled.inc", "w").write(body + "\n")
+        print(f"emitted /tmp/anf_cse_scheduled.inc ({len(gd)} ops incl. "
+              f"chains, scheduled peak {peak})")
+        return 0
+
     return 0 if bad == 0 else 1
 
 
