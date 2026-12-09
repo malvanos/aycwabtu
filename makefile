@@ -218,6 +218,26 @@ tsgen: $(tsgen_obj) $(addprefix obj/libdvbcsa/, $(libdvbcsa_src:libdvbcsa/%.c=%.
 	$(LD) $(LDFLAGS) -o $@ $(tsgen_obj) $(addprefix obj/libdvbcsa/, $(libdvbcsa_src:libdvbcsa/%.c=%.o)) $(LDLIBS)
 	@echo $@ created
 
+# ---------------------------------------------------------------------
+# OpenCL standalone tools (bench_ocl, ocl_info, test_ocl, test_ocl_big,
+# bench_diag).  They reuse the neutral objects (obj/ocl.o, obj/ts.o,
+# obj/libdvbcsa/*.o) and are only built when OpenCL is enabled
+# (WITH_OPENCL=1 or auto-detected).
+# ---------------------------------------------------------------------
+ocl_tools := bench_ocl ocl_info test_ocl test_ocl_big bench_diag
+ocl_tool_extra = obj/ocl.o obj/ts.o $(addprefix obj/libdvbcsa/, $(libdvbcsa_src:libdvbcsa/%.c=%.o))
+
+ifneq ($(OPENCL_ON),)
+$(ocl_tools): %: %.cpp $(ocl_tool_extra)
+	$(LD) $(LDFLAGS) $(CFLAGS) -I src -I src/libdvbcsa/dvbcsa -x c++ -o $@ $< -x none $(ocl_tool_extra) $(LDLIBS)
+	@echo $@ created
+
+ocl-tools: $(ocl_tools)
+else
+ocl-tools:
+	@echo "OpenCL not enabled - build with WITH_OPENCL=1 (tools: $(ocl_tools))"
+endif
+
 # run the unit tests (SIMD + CPU/GPU hybrid)
 test: aycwabtu
 	cd test && ./test_simd.sh

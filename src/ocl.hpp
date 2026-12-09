@@ -44,7 +44,6 @@ struct OclContext {
     cl_program       program;
     cl_kernel        kernel;
     bool             ready;
-    size_t           wg_size = 128;   /* work-group size (tuned for M2 GPU) */
     uint32_t         itemsCap = 0; /* per-platform max thread-groups/sub-dispatch */
 
     /* Buffers created lazily on first ocl_search call, reused across calls.

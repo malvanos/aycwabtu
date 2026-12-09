@@ -41,3 +41,10 @@ ocl_info
 # csa-standalone build artifacts
 csa-standalone/*.o
 csa-standalone/test_csa
+
+# OpenCL standalone tool binaries
+bench_ocl
+ocl_info
+test_ocl
+test_ocl_big
+bench_diag

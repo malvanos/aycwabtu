@@ -10,7 +10,6 @@
 #include <vector>
 
 /* Embedded kernel source (loaded from file or embedded string) */
-static const char* get_kernel_source();
 
 /* Detect an Apple platform/device by scanning platform and device names.
    Returns true for "Apple" or "AMD"/"Apple" GPUs (cl2Metal / Metal drivers).
