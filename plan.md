@@ -255,7 +255,40 @@ divergent constant reads serialize on GPUs.
 - chunk 1024: 34.3 Mcw/s
 - chunk 4096: **129.2 Mcw/s** (current sweet spot)
 
-#### Phase B — bitsliced kernel (port of the proven CPU implementation), high impact — ❌ NOT STARTED
+#### Phase B — bitsliced kernel (port of the proven CPU implementation), high impact — ✅ DONE (experimental, 4.1x)
+
+Delivered 2026-12-10 by a three-agent build (kernel / host / verify), gated
+behind `AYCWABTU_OCL_BS=1` (default OFF).  RX 6600 steady rates:
+**2168 Mcw/s bitsliced vs 529 Mcw/s scalar = 4.1x**; LANES=32 wins
+(LANES=64: 597; 128 slower still — private-mem spills dominate).
+Full 2^48 sweep on one RX 6600: ~1.5 days.
+
+- **B1** ✅ word layer, `-D AYCWABTU_BS_LANES=32/64/128` → `uint`/`ulong`/`uint4`
+- **B2** ✅ block cipher, 56 rounds, BOOLMODE 12 circuit extracted verbatim
+  into `src/aycwabtu_bs.cl` by `tools/bs_sbox_gen.py` (regenerable, verified);
+  lazy key schedule (2x64 words vs CPU's 448-word table)
+- **B3** ✅ stream cipher, 32 init + 12 gen rounds, boolean sboxes (zero LUTs)
+- **B4** ✅ kernel `aycwabtu_bs_search` in `src/aycwabtu_bs.cl` (self-contained;
+  scalar full-verify helpers duplicated); scalar buffer/found protocol
+- **B5** ✅ host lane selection in `src/hybrid.cpp` (GPU→32, CPU device→128,
+  `AYCWABTU_OCL_LANES` override), 1436 B private/work-item at LANES=32
+- **B6** ✅ gating harness `tools/aycwabtu_bs_test.cpp`: build check (3 lane
+  widths), known-key, negatives, 64 randomized differentials with lane
+  alignment (lane 0/mid/last, unaligned counts), full 65536-inner sweep —
+  **OVERALL: PASS** on RX 6600; run it before enabling on any new device.
+  (g++ line documented at the top of the file; ~30 s wall)
+
+Host: `src/hybrid.cpp` loads/builds the bs program alongside the scalar one,
+dispatch gated by `AYCWABTU_OCL_BS=1`, one-line fallback to scalar on any
+bs failure (missing file, build error, runtime error → chunk retried on
+scalar, no keys skipped).  Benchmark accounting now credits only find-free
+chunks and continues past the demo key in bench mode (the scalar path had
+the same inflation bug — both fixed; steady numbers unchanged).
+
+Remaining (future): perf tuning pass (unroll hints, occupancy), device
+auto-selection, Apple cl2Metal caution (B6 there first), possible
+re-scheduling of the sbox circuit if scratch traffic shows up, and the
+`ocl_search_ex` refactor to dedupe the host pipeline.
 
 The CPU path is already a validated byte/bit-sliced CSA (`src/bs_block.c` +
 `bs_block_ab.c` boolean sbox, `src/bs_stream.c` boolean sboxes + bit-sliced A_BS/B_BS,

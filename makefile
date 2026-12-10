@@ -1,4 +1,4 @@
-.PHONY: all clean check test
+.PHONY: all clean check test ocl-bs-compile
 
 UNAME_S := $(shell uname -s)
 UNAME_M := $(shell uname -m)
@@ -235,6 +235,28 @@ ocl-tools: $(ocl_tools)
 else
 ocl-tools:
 	@echo "OpenCL not enabled - build with WITH_OPENCL=1 (tools: $(ocl_tools))"
+endif
+
+# ---------------------------------------------------------------------
+# ocl-bs-compile: offline build-check helper for the experimental
+# bitsliced kernel (src/aycwabtu_bs.cl, Phase B).  The .cl itself is
+# runtime-loaded (no build-time dependency), so this target exists only
+# while the differential-harness side provides tools/ocl_bs_compile.cpp;
+# it appears automatically once that file lands.  Without it the target
+# is a clean no-op.
+# ---------------------------------------------------------------------
+ifneq ($(OPENCL_ON),)
+ifneq ($(wildcard tools/ocl_bs_compile.cpp),)
+ocl-bs-compile: tools/ocl_bs_compile.cpp $(ocl_tool_extra)
+	$(LD) $(LDFLAGS) $(CFLAGS) -I src -I src/libdvbcsa/dvbcsa -x c++ -o $@ $< -x none $(ocl_tool_extra) $(LDLIBS)
+	@echo $@ created
+else
+ocl-bs-compile:
+	@echo "tools/ocl_bs_compile.cpp not present - nothing to build"
+endif
+else
+ocl-bs-compile:
+	@echo "OpenCL not enabled - build with WITH_OPENCL=1"
 endif
 
 # run the unit tests (SIMD + CPU/GPU hybrid)

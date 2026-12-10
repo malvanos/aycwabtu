@@ -103,6 +103,13 @@ The default is now 262144 outer keys per launch.
 Larger launches amortize per-enqueue overhead: on discrete AMD GPUs raising
 `AYCWABTU_GPU_CHUNK_SIZE` (or the build default) roughly triples GPU speed.
 
+OpenCL **bitsliced GPU kernel** (experimental, opt-in): `AYCWABTU_OCL_BS=1`
+swaps the scalar kernel for a bitsliced port of the CPU implementation
+(zero LUTs, lane-batched inner keys). Radeon RX 6600, lane width 32:
+**~2168 Mcw/s — 4.1x the scalar kernel** (full 2^48 sweep: ~1.5 days).
+Gated by `tools/aycwabtu_bs_test.cpp` (known-key + randomized differential
+vs CPU); off by default, clean fallback to the scalar kernel on any failure.
+
 Background math: a full CW brute force covers 2^32 outer x 2^16 inner =
 **2^48** candidates (bytes 3 and 7 are derived checksums). At 528.1 Mcw/s
 that is ~6.2 days worst case / ~3.1 days average per control word.
