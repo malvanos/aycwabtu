@@ -107,13 +107,23 @@ OpenCL **bitsliced GPU kernel** (experimental, opt-in): `-B` (or
 `--bitsliced`, or `AYCWABTU_OCL_BS=1`) swaps the scalar kernel for a
 bitsliced port of the CPU implementation (zero LUTs, lane-batched inner
 keys; requires `-g` or `-c`). Radeon RX 6600, lane width 32:
-**~2168 Mcw/s — 4.1x the scalar kernel** (full 2^48 sweep: ~1.5 days).
-Gated by `tools/aycwabtu_bs_test.cpp` (known-key + randomized differential
-vs CPU); off by default, clean fallback to the scalar kernel on any failure.
+**~2163 Mcw/s — 4.1x the scalar kernel**.  Gated by
+`tools/aycwabtu_bs_test.cpp` (known-key + randomized differential vs CPU);
+off by default, clean fallback to the scalar kernel on any failure.
+
+Measured on this machine (steady-state rates, `-t` search runs):
+
+| Configuration                    | Mcw/s  |
+|----------------------------------|--------|
+| GPU scalar (`-g`)                | 530    |
+| GPU bitsliced (`-g -B`)          | **2163** |
+| CPU+GPU hybrid (`-c -p 8`)       | 809    |
+| CPU+GPU hybrid bitsliced (`-c -p 8 -B`) | **2434** |
 
 Background math: a full CW brute force covers 2^32 outer x 2^16 inner =
-**2^48** candidates (bytes 3 and 7 are derived checksums). At 528.1 Mcw/s
-that is ~6.2 days worst case / ~3.1 days average per control word.
+**2^48** candidates (bytes 3 and 7 are derived checksums).  Worst case
+per control word on this machine: scalar GPU ~6.2 days, bitsliced GPU
+~1.5 days, hybrid bitsliced ~1.3 days (average half of that).
 
 ROCm build:
 ```

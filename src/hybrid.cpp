@@ -466,6 +466,7 @@ static void gpuChunkWorker(WorkCoordinator* coordinator,
     while (coordinator->getNextChunk(gpuChunkSize, chunkStart, count)) {
         uint8_t cw_out[8] = {0};
         uint32_t keysProcessed = 0;
+        uint64_t chunkT0 = getTicksMs();
         bool found = gpuDispatch(*ocl, *bs, probe, chunkStart, count,
                                 cw_out,
                                 &coordinator->keyFound,
@@ -478,6 +479,16 @@ static void gpuChunkWorker(WorkCoordinator* coordinator,
             std::cerr << "\n[GPU] OpenCL error - GPU worker stopping. "
                       << "CPU threads continue alone.\n";
             return;
+        }
+
+        /* Bench-grade accounting: find-free chunks only (the found chunk
+           early-exits and would inflate any rate computed over it). */
+        if (!found) {
+            uint64_t chunkMs = getTicksMs() - chunkT0;
+            coordinator->gpuBenchKeys.fetch_add(
+                (uint64_t)keysProcessed * 65536, std::memory_order_relaxed);
+            coordinator->gpuBenchMs.fetch_add(chunkMs,
+                                               std::memory_order_relaxed);
         }
 
         if (found) {
@@ -618,9 +629,14 @@ bool runHybridSearch(const Settings& settings,
         uint64_t gpuDone = coordinator.gpuKeysDone.load(std::memory_order_relaxed);
         uint64_t totalDone = cpuDone + gpuDone;
 
+        /* GPU rate from bench-grade (find-free-chunk) accounting; 0.0 until
+           the first full chunk completes - the coverage counter would report
+           inflated rates while a found chunk collapses via early exit. */
+        uint64_t bK = coordinator.gpuBenchKeys.load(std::memory_order_relaxed);
+        uint64_t bMs = coordinator.gpuBenchMs.load(std::memory_order_relaxed);
         double cpuMcw = (cpuDone / elapsed) / 1e6;
-        double gpuMcw = (gpuDone / elapsed) / 1e6;
-        double totalMcw = (totalDone / elapsed) / 1e6;
+        double gpuMcw = bMs > 0 ? (bK / (double)bMs) / 1000.0 : 0.0;
+        double totalMcw = cpuMcw + gpuMcw;
         double pctDone = totalCandidateKeys > 0 ? (totalDone * 100.0) / totalCandidateKeys : 0.0;
         if (pctDone > 100.0) pctDone = 100.0;
 
@@ -657,13 +673,14 @@ bool runHybridSearch(const Settings& settings,
         double totalElapsed = (endTime - startTime) / 1000.0;
         if (totalElapsed > 0.0 && isBenchmark) {
             uint64_t cpuDone = coordinator.cpuKeysDone.load();
-            uint64_t gpuDone = coordinator.gpuKeysDone.load();
-            uint64_t totalDone = cpuDone + gpuDone;
+            uint64_t bK = coordinator.gpuBenchKeys.load();
+            uint64_t bMs = coordinator.gpuBenchMs.load();
+            /* GPU rate from find-free chunks only; 0.0 when the demo key
+               sat in the very first chunk (nothing was sustained). */
+            double gpuMcw = bMs > 0 ? (bK / (double)bMs) / 1000.0 : 0.0;
+            double cpuMcw = (cpuDone / totalElapsed) / 1e6;
             printf("Benchmark complete in %.2f s: %.1f Mcw/s (CPU: %.1f Mcw/s, GPU: %.1f Mcw/s)\n",
-                   totalElapsed,
-                   (totalDone / totalElapsed) / 1e6,
-                   (cpuDone / totalElapsed) / 1e6,
-                   (gpuDone / totalElapsed) / 1e6);
+                   totalElapsed, cpuMcw + gpuMcw, cpuMcw, gpuMcw);
         }
         return true;
     }

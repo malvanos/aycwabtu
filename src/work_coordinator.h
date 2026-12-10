@@ -32,6 +32,12 @@ struct WorkCoordinator {
     std::atomic<uint64_t> cpuKeysDone{0};
     std::atomic<uint64_t> gpuKeysDone{0};
 
+    /* Bench-grade GPU accounting: a chunk that finds the key early-exits
+       on the GPU, so its wall time measures nothing about sustained
+       throughput.  Only find-free chunks credit these (see runGpuSearch). */
+    std::atomic<uint64_t> gpuBenchKeys{0};
+    std::atomic<uint64_t> gpuBenchMs{0};
+
     /* foundCw is written by the winning worker under foundMutex and read
        by the main thread via getFoundCw() — the mutex makes the write
        atomic with respect to any reader, even without join() ordering. */
