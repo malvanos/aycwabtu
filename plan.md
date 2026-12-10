@@ -258,7 +258,8 @@ divergent constant reads serialize on GPUs.
 #### Phase B — bitsliced kernel (port of the proven CPU implementation), high impact — ✅ DONE (experimental, 4.1x)
 
 Delivered 2026-12-10 by a three-agent build (kernel / host / verify), gated
-behind `AYCWABTU_OCL_BS=1` (default OFF).  RX 6600 steady rates:
+behind `-B`/`--bitsliced` (or `AYCWABTU_OCL_BS=1`; default OFF).  RX 6600
+steady rates:
 **2168 Mcw/s bitsliced vs 529 Mcw/s scalar = 4.1x**; LANES=32 wins
 (LANES=64: 597; 128 slower still — private-mem spills dominate).
 Full 2^48 sweep on one RX 6600: ~1.5 days.

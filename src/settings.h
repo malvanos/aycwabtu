@@ -17,6 +17,7 @@ struct Settings {
         , numThreads(1)
         , keystartSpecified(false)
         , numThreadsSpecified(false)
+        , gpuBitsliced(false)
     {}
 
     bool        benchmark;
@@ -24,6 +25,7 @@ struct Settings {
     bool        useGPU;
     bool        useCPU;
     bool        hybrid;
+    bool        gpuBitsliced;        /* -B: bitsliced OpenCL kernel (GPU) */
     std::string simd;              /* auto | scalar | sse2 | avx2 | neon */
     std::string tsFilename;
     uint32_t    keystart;

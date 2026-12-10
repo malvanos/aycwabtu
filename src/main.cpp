@@ -76,6 +76,9 @@ static void printUsage() {
     printf("   -p threads       number of parallel threads (default: 1)\n");
     printf("   -g               use GPU (OpenCL) for brute force search\n");
     printf("   -c, --cpu-gpu    run CPU and GPU at the same time\n");
+    printf("   -B, --bitsliced  use the experimental bitsliced GPU kernel\n");
+    printf("                    (4.1x on RX 6600; requires -g or -c, falls back\n");
+    printf("                    to the scalar kernel if unavailable)\n");
     printf("   -S backend       SIMD backend: auto (default) | scalar | sse2 | avx2\n");
     printf("                    | neon. 'auto' detects the best one on this CPU.\n");
     printf("                    Use -S list to show which backends are available.\n");
@@ -155,6 +158,11 @@ static Settings parse(int argc, char *argv[]) {
             continue;
         }
 
+        if (*it == "-B" || *it == "--bitsliced") {
+            settings.gpuBitsliced = true;
+            continue;
+        }
+
         if (*it == "-c" || *it == "--cpu-gpu" || *it == "--hybrid") {
             settings.hybrid = true;
             settings.useGPU = true;
@@ -176,6 +184,9 @@ static Settings parse(int argc, char *argv[]) {
     }
 
     /* Resolve mode */
+    if (settings.gpuBitsliced && !settings.useGPU)
+        throw runtime_error("Option -B (--bitsliced) requires -g or -c.");
+
     if (settings.hybrid) {
         settings.useGPU = true;
         settings.useCPU = true;

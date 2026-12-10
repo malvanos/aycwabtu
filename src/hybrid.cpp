@@ -86,8 +86,10 @@ struct BsContext {
     bool       error = false; /* sticky: set on any OpenCL API failure */
 };
 
-/* Gate: AYCWABTU_OCL_BS=1 enables the bitsliced kernel (default OFF). */
-static bool bs_requested() {
+/* Gate: -B / --bitsliced or AYCWABTU_OCL_BS=1 enables the bitsliced
+   kernel (default OFF). */
+static bool bs_requested(const Settings& settings) {
+    if (settings.gpuBitsliced) return true;
     const char *env = std::getenv("AYCWABTU_OCL_BS");
     return env && env[0] == '1' && env[1] == '\0';
 }
@@ -544,11 +546,11 @@ bool runHybridSearch(const Settings& settings,
     }
 
     /* Phase B: optionally load + build the experimental bitsliced kernel
-       (default OFF; AYCWABTU_OCL_BS=1).  bs_init() is never fatal: on a
+       (default OFF; AYCWABTU_OCL_BS=1 or -B).  bs_init() is never fatal: on a
        missing file or failed build it logs one line and we simply keep
        dispatching the scalar kernel ocl_init() already built. */
     BsContext bs;
-    if (bs_requested()) {
+    if (bs_requested(settings)) {
         bs_init(ocl, bs);
     }
 
@@ -714,10 +716,10 @@ bool runGpuSearch(const Settings& settings,
     }
 
     /* Phase B: optionally load + build the experimental bitsliced kernel
-       (default OFF; AYCWABTU_OCL_BS=1).  Non-fatal: on failure we keep the
+       (default OFF; AYCWABTU_OCL_BS=1, or the -B flag).  Non-fatal: on failure we keep the
        scalar kernel. */
     BsContext bs;
-    if (bs_requested()) {
+    if (bs_requested(settings)) {
         bs_init(ocl, bs);
     }
 
