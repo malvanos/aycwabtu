@@ -25,7 +25,50 @@ commits - review `git diff src/bs_block_ab.c` and commit manually.
 AVX2 single-thread moved 36.2 -> 38.4 Mcw/s over the whole session
 (stream S-boxes 172->154 ops + scheduling + 666->657).
 
-## Tomorrow: block S-box, deeper
+## Campaign results (2026-12-10): 657 is a robust optimum - stop here
+
+Three new search tools ran a full campaign against the committed 657-op
+circuit.  Every alternative found fewer ops and *lost the benchmark*:
+
+| circuit                         | schedule   | peak live | AVX2 Mcw/s |
+|---------------------------------|------------|-----------|------------|
+| 657 committed                   | kill-first | 220       | **40.57**  |
+| 657 (extracted, rescheduled)     | kill-first | 175       | 40.57      |
+| 657 SA-optimized order          | SA         | 156/152   | 39.08/38.6 |
+| 658 mixed-family (2h, 1.35M rst)| kill-first | ~220      | 39.86      |
+| 656 = 244 AND + 412 XOR         | kill-first | 225       | 38.40      |
+| 656                             | SA         | 160       | 36.87      |
+
+Lessons (all A/B-verified on an idle 5700X, release build):
+
+1. **Op count is a weak proxy.**  A 1-op-smaller circuit lost by 5%.
+   The DAG *structure* drives GCC codegen quality, not the op count.
+2. **Low liveness is anti-correlated with speed.**  SA-scheduled orders
+   (peak 225 -> 160) serialize the DAG and destroy the instruction-level
+   parallelism the OoO core feeds on; every SA variant benched slower
+   (up to -9%).  Kill-first is not just fine - the compact orders are
+   actively bad.  Do NOT re-run liveness-minimizing scheduling.
+3. The restricted monomial family is exhausted: AND stage pinned at 244,
+   XOR ordering floor ~412 (30 min, 8 threads, dedicated searcher).
+   The mixed family (AND-of-XOR gates, truth-table ILS) reaches 658 ops
+   but its structures still bench below the champion.
+
+New tools (kept for reference and the GPU work):
+- `xor_stage_search.cpp` - dedicated XOR-ordering ILS (self-contained,
+  regenerates the 244-AND stage; emits G/S).
+- `mixed_sbox_search.cpp` - general mixed AND/XOR family over truth
+  tables (Gaussian endgame + Paar).  Searches a strictly larger space
+  than block_sbox_search.cpp; plateau ~658 in 2h.
+- `schedule_opt.py` - peak-liveness order optimizer (fast, works, but
+  see lesson 2: its objective is anti-correlated with throughput).
+- `extract_circuit.py` - reconstruct G/S from the BOOLMODE 12 C body.
+- `splice_sbox.py` - standalone splice (same logic as run_search.sh).
+
+CPU S-box work is parked.  The remaining multi-fold lever is the Phase B
+bitsliced OpenCL kernel (plan.md B1-B6), where the same circuit-level
+ideas apply with 3-input LOP3 gates as a bonus.
+
+## Older notes: block S-box, deeper
 
 The 600 s run was still finding improvements at the end (658 -> 657 in
 the last minute).  Run:
