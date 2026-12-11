@@ -29,25 +29,33 @@ features
 
 performance (Apple M2 Pro, 10 cores)
 ------------------------------------
-Single-thread (NEON SIMD, 128-bit batch): **~21.6 Mcw/s**
+Single-thread (NEON SIMD, 128-bit batch): **~24.1 Mcw/s**
 
 Measured over a fixed range of 2^15 outer x 2^16 inner keys (~2147 Mcw,
-wall-clock timed); the 666-op ANF+CSE S-box circuit roughly doubled the
-previous ~9.5 Mcw/s single-thread rate.
+wall-clock timed); the 657-op ANF+CSE S-box circuit roughly doubled the
+original ~9.5 Mcw/s single-thread rate.
 
 | Threads | Mcw/s | Scaling |
 |---------|-------|---------|
-| 1       | 21.6  | 1.0x    |
-| 2       | 43.0  | 2.0x    |
-| 4       | 84.2  | 3.9x    |
-| 8       | 125.9 | 5.8x    |
-| 10      | 129.2 | 6.0x    |
+| 1       | 24.1  | 1.0x    |
+| 2       | 47.9  | 2.0x    |
+| 4       | 93.9  | 3.9x    |
+| 8       | 156.6 | 6.5x    |
+| 10      | 162.8 | 6.8x    |
 
 (8 performance + 2 efficiency cores: past 8 threads the efficiency cores
 add only a little.)
 
-OpenCL **GPU** (Apple M2 Pro): **~97 Mcw/s** (fixed-range run; the CPU+GPU
-hybrid benchmark `-b -c` reports ~79 Mcw/s combined)
+OpenCL **GPU** (Apple M2 Pro), fixed-range runs:
+
+| Kernel                        | Mcw/s | vs scalar GPU |
+|-------------------------------|-------|---------------|
+| scalar (`-g`)                 | ~115  | 1.0x          |
+| bitsliced (`-g -B`, opt-in)   | **~245** | 2.1x       |
+
+CPU+GPU hybrid (`-c -p 8`): ~162 Mcw/s with the scalar kernel, ~190 Mcw/s
+with `-B` — on Apple Silicon the CPU threads add less than the GPU alone
+(~245 Mcw/s), unlike on discrete AMD GPUs.
 
 performance (x86_64, AMD Ryzen 7 5700X)
 ---------------------------------------
@@ -107,7 +115,8 @@ OpenCL **bitsliced GPU kernel** (experimental, opt-in): `-B` (or
 `--bitsliced`, or `AYCWABTU_OCL_BS=1`) swaps the scalar kernel for a
 bitsliced port of the CPU implementation (zero LUTs, lane-batched inner
 keys; requires `-g` or `-c`). Radeon RX 6600, lane width 32:
-**~2163 Mcw/s — 4.1x the scalar kernel**.  Gated by
+**~2163 Mcw/s — 4.1x the scalar kernel**; on an Apple M2 Pro **~245 Mcw/s —
+2.1x its scalar kernel** (~115 Mcw/s).  Gated by
 `tools/aycwabtu_bs_test.cpp` (known-key + randomized differential vs CPU);
 off by default, clean fallback to the scalar kernel on any failure.
 
@@ -145,7 +154,7 @@ recent updates
 
 recent updates (2026-07)
 ------------------------
-* **OpenCL / GPU support** — bit sliced brute force offloaded to the GPU via OpenCL (kernel in `src/aycwabtu.cl`, `-g` flag). ~97 Mcw/s on an Apple M2 Pro; **~528 Mcw/s on an AMD Radeon RX 6600 (ROCm)**. Default GPU launch chunk raised to 262144 outer keys (was 4096) — larger launches cut per-enqueue overhead ~3x on discrete AMD GPUs (older Apple hardware stays at its 64 group cap). ROCm/AMD platform is auto-selected when multiple OpenCL platforms are present. Override chunk size at runtime with `AYCWABTU_GPU_CHUNK_SIZE`.
+* **OpenCL / GPU support** — bit sliced brute force offloaded to the GPU via OpenCL (kernel in `src/aycwabtu.cl`, `-g` flag). ~115 Mcw/s scalar / ~245 Mcw/s bitsliced (`-B`) on an Apple M2 Pro; **~528 Mcw/s scalar / ~2163 Mcw/s bitsliced on an AMD Radeon RX 6600 (ROCm)**. Default GPU launch chunk raised to 262144 outer keys (was 4096) — larger launches cut per-enqueue overhead ~3x on discrete AMD GPUs (older Apple hardware stays at its 64 group cap). ROCm/AMD platform is auto-selected when multiple OpenCL platforms are present. Override chunk size at runtime with `AYCWABTU_GPU_CHUNK_SIZE`.
 * **NEON SIMD support** — ARM64 128-bit SIMD via NEON intrinsics, 2.7x faster single-thread throughput on Apple Silicon
 * **Multi-threading** — `-p <n>` flag for parallel brute force across n threads with near-linear scaling
 * **C++17 conversion** — rewritten main in C++17 with Settings struct, exception-based error handling, `std::string_view` argument parsing, `std::thread` parallelism, `std::atomic` coordination
